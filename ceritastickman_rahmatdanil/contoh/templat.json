@@ -1,9 +1,0 @@
-{"nama":{"tokoh":"","teman":""},
-"adegan":[
- {"latar":"kamar","kamera":"jauh","tokoh":[{"pose":"angkat","mood":"cemas"}],"kartu":[{"teks":"","pada":"","warna":"#8fd17a"},{"teks":"","pada":""}]},
- {"mulai":"","latar":"warung","kamera":"dekat","tokoh":[{"pose":"kaget","mood":"kaget","dari":0.05}],"kartu":[{"teks":"","pada":""}]},
- {"mulai":"","latar":"chat","kamera":"dekat","tokoh":[{"pose":"kaget","mood":"kaget"}],"kartu":[{"teks":"{teman}","warna":"#8fe0c0"},{"teks":"","pada":""}]},
- {"mulai":"","latar":"kamar","kamera":"geser","tokoh":[{"pose":"pikir","mood":"sedih"}],"kartu":[{"teks":"","pada":"","warna":"#ffd0c9"},{"teks":"","pada":"","warna":"#fff0b8"}]},
- {"mulai":"","latar":"malam","kamera":"dekat","tokoh":[{"pose":"sedih","mood":"sedih"}],"kartu":[{"teks":"","pada":""},{"teks":"","pada":""}]},
- {"mulai":"","latar":"kamar","kamera":"jauh","tokoh":[{"pose":"pikir","mood":"cemas"}],"kartu":[{"teks":"","pada":"","posisi":"kiri","warna":"#ffb3a8"},{"teks":"","pada":"","posisi":"kanan","warna":"#b5e3a0"}]}
-]}
