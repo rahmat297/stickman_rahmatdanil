@@ -1,5 +1,5 @@
 # ceritastickman_rahmatdanil
-Mesin video cerita stickman 2D (9:16, 1080p, 30 fps). Ceritanya bebas kamu tentukan.
+Mesin video cerita stickman 3D (9:16, 1080p, 30 fps). Ceritanya bebas kamu tentukan.
 
 Kebutuhan: Python 3.10+, `pip install -r requirements.txt`, dan ffmpeg.
 

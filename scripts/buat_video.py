@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Video cerita stickman 2D 9:16.  python buat_video.py cerita.json transkrip.json [suara.mp3] -o hasil.mp4"""
+"""Video cerita stickman 3D 9:16.  python buat_video.py cerita.json transkrip.json [suara.mp3] -o hasil.mp4"""
 import argparse, json, math, os, re, subprocess, sys
 from PIL import Image, ImageDraw, ImageFont
+from dunia3d import Kamera, render
 
 W, H, FPS = 1080, 1920, 30
 INK = (27, 27, 34)
@@ -49,25 +50,12 @@ def teks(d, s, x, y, size, warna=INK, lebar=900, garis=0):
         d.text((x, y + (i - (len(baris) - 1) / 2) * size * 1.25), b, font=f, fill=warna, anchor="mm",
                stroke_width=garis, stroke_fill=INK)
 
+LATAR = ("kamar", "jalan", "warung", "malam", "chat", "polos")
+
 def latar(nama):
-    warna = {"kamar": ("#f3d9b1", "#b98358"), "jalan": ("#bfe3ff", "#9a9a9a"), "warung": ("#bfe3ff", "#c9b48f"),
-             "malam": ("#1d2747", "#2c3350"), "chat": ("#1f2a40", "#1f2a40"), "polos": ("#fff4e4", "#f0dcc0")}
-    if nama not in warna:
-        sys.exit(f"Latar tidak dikenal: {nama}. Pilihan: {', '.join(warna)}")
-    atas, bawah = warna[nama]
-    im = Image.new("RGB", (W, H), atas)
-    d = ImageDraw.Draw(im)
-    d.rectangle([0, 1450, W, H], fill=bawah)
-    if nama == "kamar":
-        d.rectangle([90, 640, 350, 900], fill="#cfeaff", outline="white", width=18)
-        d.line([220, 640, 220, 900], fill="white", width=12)
-    if nama == "warung":
-        d.rectangle([120, 760, 960, 1450], fill="#7fb8b8", outline=INK, width=7)
-        d.polygon([(70, 780), (1010, 780), (920, 620), (160, 620)], fill="#c0453c", outline=INK)
-        teks(d, "WARUNG", 540, 700, 80, "white")
-    if nama == "malam":
-        d.ellipse([780, 140, 930, 290], fill="#fff1b0")
-    return im
+    if nama not in LATAR:
+        sys.exit(f"Latar tidak dikenal: {nama}. Pilihan: {', '.join(LATAR)}")
+    return nama
 
 # pose: (tangan kiri: siku, telapak), (tangan kanan: siku, telapak); relatif dari bahu
 POSE = {
@@ -85,7 +73,7 @@ def stickman(d, x, t, a):
     pose, mood = a.get("pose", "diam"), a.get("mood", "netral")
     if pose not in POSE:
         sys.exit(f"Pose tidak dikenal: {pose}. Pilihan: {', '.join(POSE)}")
-    y = 1620 + math.sin(t * 2.5) * 5
+    y = 1570 + math.sin(t * 2.5) * 5
     pinggul, bahu = (x, y - 250), (x, y - 470 + (20 if pose == "sedih" else 0))
     ayun = math.sin(t * 7) * 60 if pose == "jalan" else 0
 
@@ -139,30 +127,77 @@ def main():
     p.add_argument("-o", "--output", default="hasil.mp4")
     p.add_argument("--preview", help="detik dipisah koma; simpan PNG saja")
     x = p.parse_args()
-    kata, adegan = baca_kata(x.transkrip), json.load(open(x.cerita, encoding="utf-8"))["adegan"]
+    cerita = json.load(open(x.cerita, encoding="utf-8"))
+    kata, adegan = baca_kata(x.transkrip), cerita["adegan"]
+
+    def isi(s_):
+        for k, v in cerita.get("nama", {}).items():
+            s_ = s_.replace("{" + k + "}", v)
+        return s_.strip()
     t0 = 0.0
     for i, s in enumerate(adegan):
-        t0 = 0.0 if i == 0 else cari(kata, s["mulai"], t0 + 0.01)
+        t0 = 0.0 if i == 0 else (cari(kata, s["mulai"], t0 + 0.01) if s["mulai"] != "" else kata[-1][2] * i / len(adegan))
         s["_t"], s["_bg"] = t0, latar(s.get("latar", "polos"))
         for c in s.get("kartu", []):
-            c["_t"] = cari(kata, c["pada"], t0) if "pada" in c else t0
+            c["_t"] = cari(kata, c["pada"], t0) if c.get("pada") else t0 + 0.4
     subs, durasi = potongan(kata), kata[-1][2] + 0.6
 
-    def frame(t):
-        s = [s for s in adegan if s["_t"] <= t][-1]
-        im = s["_bg"].copy()
-        d = ImageDraw.Draw(im)
+    halus = lambda v: (lambda u: u * u * (3 - 2 * u))(min(1, max(0, v)))
+
+    def dunia(i, t):
+        s = adegan[i]
+        lokal = t - s["_t"]
+        akhir = adegan[i + 1]["_t"] if i + 1 < len(adegan) else durasi
+        u = halus(lokal / max(0.5, akhir - s["_t"]))
+        gerak = s.get("kamera", ["dekat", "geser", "jauh"][i % 3])
+        yaw, pitch, jarak = {"dekat": (-14 + 14 * u, 8, 5.8 - 1.6 * u), "jauh": (10 - 6 * u, 6 + 7 * u, 4.4 + 1.4 * u),
+                             "geser": (-24 + 48 * u, 9, 5.2), "diam": (0, 8, 5.0)}[gerak]
+        kam = Kamera(yaw + math.sin(t * 0.9) * 0.8, pitch + math.cos(t * 0.7) * 0.5, jarak)
+        daftar = []
         for a in s.get("tokoh", [{}]):
-            stickman(d, a.get("x", 0.5) * W, t - s["_t"], a)
-        aktif = [c for c in s.get("kartu", []) if t >= c["_t"]][-3:]
-        for i, c in enumerate(aktif):
-            skala = min(1, 0.6 + (t - c["_t"]) * 2.5)
-            y, lw, th = 230 + i * 210, 420 * skala, 90 * skala
-            d.rounded_rectangle([540 - lw, y - th, 540 + lw, y + th], 40, fill=c.get("warna", "white"), outline=INK, width=7)
-            teks(d, c["teks"], 540, y, int(54 * skala), lebar=780 * skala)
+            tx = (a.get("x", 0.5) - 0.5) * 3
+            b = dict(a)
+            if "dari" in a and lokal < 1.8:  # berjalan masuk
+                mulai = (a["dari"] - 0.5) * 6
+                tx = mulai + (tx - mulai) * halus(lokal / 1.8)
+                b["pose"] = "jalan"
+            lapis = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+            stickman(ImageDraw.Draw(lapis), 540, lokal, b)
+            daftar.append((tx, lapis.crop((240, 850, 840, 1650))))
+        return render(s["_bg"], kam, daftar)
+
+    def frame(t):
+        i = [j for j, s in enumerate(adegan) if s["_t"] <= t][-1]
+        s = adegan[i]
+        im = dunia(i, t)
+        p = (t - s["_t"]) / 0.3
+        if i and p < 1:  # transisi geser cepat
+            g = int(W * halus(p))
+            lama = dunia(i - 1, s["_t"])
+            campur = Image.new("RGB", (W, H))
+            campur.paste(lama, (-g, 0))
+            campur.paste(im, (W - g, 0))
+            kecil = campur.resize((int(W / (1 + 14 * math.sin(math.pi * p))), H), Image.BILINEAR)
+            im = kecil.resize((W, H), Image.BILINEAR)
+        d = ImageDraw.Draw(im)
+        aktif = [c for c in s.get("kartu", []) if t >= c["_t"] and isi(c["teks"])]
+        n = 0
+        for c in aktif[-4:]:
+            u = min(1, (t - c["_t"]) / 0.3)
+            sk = 1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2  # muncul membal
+            if sk <= 0.05:
+                continue
+            posisi = c.get("posisi")
+            if posisi:
+                cx, cy, lw, th = (285 if posisi == "kiri" else 795), 520, 235 * sk, 140 * sk
+            else:
+                cx, cy, lw, th = 540, 250 + n * 200, 420 * sk, 85 * sk
+                n += 1
+            d.rounded_rectangle([cx - lw, cy - th, cx + lw, cy + th], 40, fill=c.get("warna", "white"), outline=INK, width=7)
+            teks(d, isi(c["teks"]), cx, cy, max(1, int(54 * sk)), lebar=max(1, int(lw * 1.85)))
         for a_, b_, s_ in subs:
             if a_ <= t <= b_ + 0.25:
-                teks(d, s_, 540, 1700, 66, "white", garis=7)
+                teks(d, s_, 540, 1680, 66, "white", garis=7)
                 break
         return im
 
