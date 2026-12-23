@@ -1,6 +1,6 @@
 ---
 name: ceritastickman-rahmatdanil
-description: Buat video cerita stickman 3D 9:16 (Reels/Shorts) dari cerita pilihan pengguna, suara narasi, dan transkrip JSON bertiming kata. Pakai saat pengguna minta video stickman.
+description: Buat video cerita stickman 3D 9:16 (Reels/Shorts) dari tema atau cerita pilihan pengguna, dengan suara otomatis atau suara milik pengguna. Pakai saat pengguna minta video stickman.
 ---
 
 # Cerita Stickman (Rahmat Danil)
@@ -8,11 +8,16 @@ description: Buat video cerita stickman 3D 9:16 (Reels/Shorts) dari cerita pilih
 Cerita ditentukan pengguna. Jangan memaksakan tema.
 
 ## Alur
-1. Tanyakan cerita atau naskahnya (kalau belum ada, bantu tulis sesuai tema pengguna).
-2. Minta file suara dan transkrip JSON bertiming kata (ElevenLabs atau `{"words":[{"text","start","end"}]}`).
-3. Tulis `cerita.json` (format: `contoh/cerita.json`).
-4. Cek beberapa frame: `python scripts/buat_video.py cerita.json transkrip.json --preview 1,8,20`
-5. Render: `python scripts/buat_video.py cerita.json transkrip.json suara.mp3 -o hasil.mp4`
+Pengguna cukup memberi tema. Langsung buat videonya tanpa banyak bertanya.
+1. `pip install -r requirements.txt` (sekali).
+2. Tulis naskah 60-80 kata sesuai tema ke `naskah.txt`. Tulis angka dengan huruf.
+3. Kalau pengguna TIDAK mengunggah suara: `python scripts/suara.py naskah.txt` (menghasilkan `suara.wav` dan `transkrip.json`).
+   Kalau pengguna mengunggah suara dan transkrip JSON, pakai file mereka.
+4. Tulis `cerita.json` (format: `contoh/cerita.json`).
+5. Cek beberapa frame: `python scripts/buat_video.py cerita.json transkrip.json --preview 1,8,20`
+6. Render: `python scripts/buat_video.py cerita.json transkrip.json suara.wav -o hasil.mp4`, lalu berikan file MP4.
+
+Suara otomatis memakai Piper (model diunduh sekali dari GitHub). Kalau unduhan gagal, skrip memakai suara robot; beri tahu pengguna.
 
 ## Isi cerita.json
 - `mulai`, `pada`: frasa persis dari transkrip, atau angka detik.

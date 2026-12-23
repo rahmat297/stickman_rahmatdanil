@@ -127,7 +127,8 @@ def render(nama, kam, tokoh):
         if q[2] < DEKAT:
             continue
         skala = F * SS / q[2] / 340
-        kecil = gambar.resize((max(1, int(600 * skala)), max(1, int(800 * skala))), Image.BILINEAR)
+        s2 = skala / 2
+        kecil = gambar.resize((max(1, int(1200 * s2)), max(1, int(1600 * s2))), Image.LANCZOS)
         kx, ky = kam.layar(q)
         im.paste(kecil, (int(kx - 300 * skala), int(ky - 720 * skala)), kecil)
         d = ImageDraw.Draw(im)

@@ -69,48 +69,108 @@ POSE = {
     "senang": (((-120, -60), (-170, -200)), ((120, -60), (170, -200))),
 }
 
-def stickman(d, x, t, a):
+def stickman(t, a):
+    """Papan tokoh 600x800 (digambar 2x agar halus), kaki di (300, 720)."""
     pose, mood = a.get("pose", "diam"), a.get("mood", "netral")
     if pose not in POSE:
         sys.exit(f"Pose tidak dikenal: {pose}. Pilihan: {', '.join(POSE)}")
-    y = 1570 + math.sin(t * 2.5) * 5
-    pinggul, bahu = (x, y - 250), (x, y - 470 + (20 if pose == "sedih" else 0))
-    ayun = math.sin(t * 7) * 60 if pose == "jalan" else 0
+    S = 2
+    im = Image.new("RGBA", (600 * S, 800 * S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    P = lambda *v: [c * S for c in v]
 
-    def anggota(titik, tebal=22):
-        d.line(titik, fill=INK, width=tebal, joint="curve")
-        for px, py in (titik[0], titik[-1]):
-            d.ellipse([px - tebal / 2, py - tebal / 2, px + tebal / 2, py + tebal / 2], fill=INK)
+    def bulat(px, py, r, isi=INK):
+        d.ellipse(P(px - r, py - r, px + r, py + r), fill=isi)
 
-    anggota([pinggul, (x - 45 + ayun / 2, y - 125), (x - 75 + ayun, y)])
-    anggota([pinggul, (x + 45 - ayun / 2, y - 125), (x + 75 - ayun, y)])
-    d.rounded_rectangle([x - 65, bahu[1] - 20, x + 65, pinggul[1] + 20], 60, fill=a.get("warna", "#3f8efc"), outline=INK, width=8)
+    def anggota(titik, ujung):
+        d.line([(px * S, py * S) for px, py in titik], fill=INK, width=20 * S, joint="curve")
+        bulat(*titik[0], 10)
+        bulat(*titik[1], 10)
+        ujung(*titik[-1])
+
+    def tangan(px, py):
+        bulat(px, py, 27)
+        bulat(px - 7, py - 8, 7, (78, 78, 92))
+
+    def sepatu(sisi):
+        def gambar(px, py):
+            d.ellipse(P(px - 34 + sisi * 12, py - 20, px + 34 + sisi * 12, py + 18), fill=INK)
+            d.ellipse(P(px - 16 + sisi * 14, py - 14, px + 6 + sisi * 14, py - 4), fill=(78, 78, 92))
+        return gambar
+
+    x, y = 300, 705 + math.sin(t * 2.5) * 3
+    pinggul, by = y - 215, y - 420 + (18 if pose == "sedih" else 0) + math.sin(t * 2.5 + 1) * 3
+    ayun = math.sin(t * 7) * 55 if pose == "jalan" else 0
+    for sisi in (-1, 1):
+        g = sisi * ayun
+        anggota([(x + sisi * 25, pinggul), (x + sisi * 42 - g / 2, y - 112), (x + sisi * 58 - g, y)], sepatu(sisi))
+
+    warna = a.get("warna", "#3f8efc")
+    badan = P(x - 68, by - 15, x + 68, pinggul + 22)
+    d.rounded_rectangle(badan, 58 * S, fill=warna)
+    gelap = tuple(int(int(warna[i:i + 2], 16) * 0.76) for i in (1, 3, 5))
+    topeng = Image.new("L", im.size, 0)
+    ImageDraw.Draw(topeng).rounded_rectangle(badan, 58 * S, fill=255)
+    bayang = Image.new("L", im.size, 0)
+    ImageDraw.Draw(bayang).rectangle(P(x + 25, by - 20, x + 80, pinggul + 30), fill=255)
+    bayang.paste(0, mask=Image.eval(topeng, lambda v: 255 - v))
+    im.paste(gelap, (0, 0), bayang)
+    d.rounded_rectangle(badan, 58 * S, outline=INK, width=8 * S)
+
     for sisi, (siku, telapak) in zip((-1, 1), POSE[pose]):
-        o = (x + sisi * 55, bahu[1] + 20)
-        anggota([o, (o[0] + siku[0], o[1] + siku[1]), (o[0] + telapak[0], o[1] + telapak[1])])
-    kx, ky = x, bahu[1] - 145
-    d.rounded_rectangle([kx - 130, ky - 130, kx + 130, ky + 130], 105, fill="white", outline=INK, width=10)
+        o = (x + sisi * 56, by + 30)
+        goyang = math.sin(t * 3 + sisi) * 5
+        anggota([o, (o[0] + siku[0], o[1] + siku[1]), (o[0] + telapak[0], o[1] + telapak[1] + goyang)], tangan)
+
+    kx, ky = x + math.sin(t * 1.7) * 3, by - 135
+    kepala = P(kx - 140, ky - 132, kx + 140, ky + 132)
+    d.rounded_rectangle(kepala, 112 * S, fill=(232, 234, 240))
+    d.rounded_rectangle(P(kx - 140, ky - 132, kx + 112, ky + 122), 108 * S, fill="white")
+    d.rounded_rectangle(kepala, 112 * S, outline=INK, width=9 * S)
+
     rambut = a.get("rambut", "#2a1c14")
-    if rambut:
-        d.chord([kx - 135, ky - 150, kx + 135, ky + 60], 180, 360, fill=rambut)
+    if rambut:  # massa rambut berponi, bercambang, dan berkilau
+        def kurva(p0, p1, p2, p3, n=14):
+            return [tuple(((1 - u) ** 3 * p0[i] + 3 * (1 - u) ** 2 * u * p1[i] + 3 * (1 - u) * u * u * p2[i] + u ** 3 * p3[i] + (kx, ky)[i]) * S
+                          for i in (0, 1)) for u in (j / n for j in range(n + 1))]
+        bentuk = (kurva((-146, 12), (-176, -120), (-80, -182), (20, -170))
+                  + kurva((20, -170), (120, -178), (168, -92), (146, 12))
+                  + kurva((146, 12), (132, 8), (124, -22), (116, -52))
+                  + kurva((116, -52), (76, -48), (36, -74), (18, -96))
+                  + kurva((18, -96), (-12, -52), (-70, -42), (-112, -56))
+                  + kurva((-112, -56), (-124, -28), (-130, 6), (-146, 12)))
+        d.polygon(bentuk, fill=rambut)
+        d.line(bentuk + bentuk[:1], fill=INK, width=8 * S, joint="curve")
+        kilau = tuple(min(255, int(rambut[i:i + 2], 16) + 70) for i in (1, 3, 5))
+        d.line(kurva((-108, -108), (-78, -148), (-30, -158), (4, -148)), fill=kilau, width=17 * S, joint="curve")
+        d.line(kurva((34, -144), (48, -141), (60, -137), (70, -131)), fill=kilau, width=11 * S, joint="curve")
+
     kedip = (t % 3.2) < 0.12
     for sisi in (-1, 1):
-        ex, ey = kx + sisi * 48, ky + 5
-        r = 22 if mood == "kaget" else 14
-        d.ellipse([ex - r, ey - (3 if kedip else r), ex + r, ey + (3 if kedip else r)], fill=INK)
-        if mood in ("sedih", "cemas"):  # alis naik di bagian dalam
-            d.line([ex - sisi * 25, ey - 52, ex + sisi * 25, ey - 32], fill=INK, width=10)
+        ex, ey = kx + sisi * 52, ky + 8
+        if kedip:
+            d.line(P(ex - 17, ey, ex + 17, ey), fill=INK, width=9 * S)
+        else:
+            r = 23 if mood == "kaget" else 17
+            d.ellipse(P(ex - r * 0.85, ey - r, ex + r * 0.85, ey + r), fill=INK)
+            bulat(ex + 5, ey - 7, 6, "white")
+        naik = -18 if mood == "kaget" else 0
+        miring = 11 if mood in ("sedih", "cemas") else 0
+        d.line(P(ex - sisi * 22, ey - 42 + naik - miring, ex + sisi * 22, ey - 42 + naik + miring), fill=INK, width=9 * S)
+    for sisi in (-1, 1):
+        d.ellipse(P(kx + sisi * 94 - 17, ky + 38, kx + sisi * 94 + 17, ky + 56), fill=(255, 190, 185))
     m = ky + 70
     if mood == "senang":
-        d.arc([kx - 45, m - 45, kx + 45, m + 20], 20, 160, fill=INK, width=11)
+        d.chord(P(kx - 40, m - 34, kx + 40, m + 28), 0, 180, fill=INK)
     elif mood == "sedih":
-        d.arc([kx - 40, m, kx + 40, m + 55], 200, 340, fill=INK, width=11)
+        d.arc(P(kx - 36, m, kx + 36, m + 46), 205, 335, fill=INK, width=10 * S)
     elif mood == "kaget":
-        d.ellipse([kx - 20, m - 15, kx + 20, m + 30], fill=INK)
+        d.ellipse(P(kx - 19, m - 16, kx + 19, m + 30), fill=INK)
     elif mood == "cemas":
-        d.line([(kx - 40 + i * 20, m + (10 if i % 2 else -2)) for i in range(5)], fill=INK, width=9)
+        d.line([c * S for i in range(5) for c in (kx - 36 + i * 18, m + (9 if i % 2 else -2))], fill=INK, width=8 * S, joint="curve")
     else:
-        d.line([kx - 30, m, kx + 30, m], fill=INK, width=10)
+        d.arc(P(kx - 30, m - 28, kx + 30, m + 12), 40, 140, fill=INK, width=9 * S)
+    return im
 
 def potongan(kata):
     hasil, grup = [], []
@@ -161,9 +221,7 @@ def main():
                 mulai = (a["dari"] - 0.5) * 6
                 tx = mulai + (tx - mulai) * halus(lokal / 1.8)
                 b["pose"] = "jalan"
-            lapis = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-            stickman(ImageDraw.Draw(lapis), 540, lokal, b)
-            daftar.append((tx, lapis.crop((240, 850, 840, 1650))))
+            daftar.append((tx, stickman(lokal, b)))
         return render(s["_bg"], kam, daftar)
 
     def frame(t):
